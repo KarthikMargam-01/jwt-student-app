@@ -6,33 +6,19 @@ require("dotenv").config();
 
 const app = express();
 
-// ===================================
-// CORS Configuration
-// ===================================
-
-const allowedOrigins = [
-  "http://localhost:5173",
-  "https://jwt-student-app-eosin.vercel.app"
-];
-
+// Middleware
 app.use(cors({
-  origin: function (origin, callback) {
-    if (!origin || allowedOrigins.includes(origin)) {
-      callback(null, true);
-    } else {
-      callback(new Error("Not allowed by CORS"));
-    }
-  },
-  methods: ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
-  allowedHeaders: ["Content-Type", "Authorization"]
+    origin: [
+        "http://localhost:5173",
+        "jwt-student-app-eosin.vercel.app"
+    ],
+    methods: ["GET", "POST", "PUT", "PATCH", "DELETE"],
+    allowedHeaders: ["Content-Type", "Authorization"]
 }));
 
 app.use(express.json());
 
-// ===================================
-// Demo Data
-// ===================================
-
+// Demo data
 let users = [];
 
 let students = [
@@ -41,10 +27,7 @@ let students = [
     { id: 3, name: "Suresh", course: "Angular" }
 ];
 
-// ===================================
-// Initialize Demo User
-// ===================================
-
+// Initialize demo user
 async function initializeUser() {
     const hashedPassword = await bcrypt.hash("admin123", 10);
 
@@ -55,25 +38,18 @@ async function initializeUser() {
     });
 }
 
-// ===================================
-// Login API
-// ===================================
+const ready = initializeUser();
 
+// Login API
 app.post("/api/login", async (req, res) => {
     try {
-        const { username, password } = req.body;
+        await ready;
 
-        if (!username || !password) {
-            return res.status(400).json({
-                message: "Username and password are required"
-            });
-        }
+        const { username, password } = req.body || {};
 
-        const user = users.find(
-            u => u.username === username
-        );
+        const user = users.find(u => u.username === username);
 
-        if (!user) {
+        if (!user || typeof password !== "string") {
             return res.status(401).json({
                 message: "Invalid username or password"
             });
@@ -87,6 +63,12 @@ app.post("/api/login", async (req, res) => {
         if (!validPassword) {
             return res.status(401).json({
                 message: "Invalid username or password"
+            });
+        }
+
+        if (!process.env.JWT_SECRET) {
+            return res.status(500).json({
+                message: "JWT_SECRET is not configured"
             });
         }
 
@@ -116,10 +98,7 @@ app.post("/api/login", async (req, res) => {
     }
 });
 
-// ===================================
-// JWT Authentication Middleware
-// ===================================
-
+// JWT authentication middleware
 function verifyToken(req, res, next) {
     const authHeader = req.headers.authorization;
 
@@ -141,30 +120,24 @@ function verifyToken(req, res, next) {
         next();
 
     } catch (error) {
-        return res.status(401).json({
+        return res.status(403).json({
             message: "Invalid or expired token"
         });
     }
 }
 
-// ===================================
-// GET Students
-// ===================================
-
+// GET students
 app.get("/api/students", verifyToken, (req, res) => {
     res.json({
         message: "Students retrieved successfully",
         user: req.user.username,
-        students
+        students: students
     });
 });
 
-// ===================================
-// ADD Student
-// ===================================
-
+// ADD student
 app.post("/api/students", verifyToken, (req, res) => {
-    const { name, course } = req.body;
+    const { name, course } = req.body || {};
 
     if (
         typeof name !== "string" ||
@@ -173,7 +146,7 @@ app.post("/api/students", verifyToken, (req, res) => {
         !course.trim()
     ) {
         return res.status(400).json({
-            message: "Valid name and course are required"
+            message: "Name and course are required"
         });
     }
 
@@ -191,58 +164,50 @@ app.post("/api/students", verifyToken, (req, res) => {
     });
 });
 
-// ===================================
-// DELETE Student
-// ===================================
-
+// DELETE student
 app.delete("/api/students/:id", verifyToken, (req, res) => {
     const id = Number(req.params.id);
 
-    const studentIndex = students.findIndex(
-        student => student.id === id
-    );
+    const initialLength = students.length;
 
-    if (studentIndex === -1) {
+    students = students.filter(s => s.id !== id);
+
+    if (students.length === initialLength) {
         return res.status(404).json({
             message: "Student not found"
         });
     }
-
-    students.splice(studentIndex, 1);
 
     res.json({
         message: "Student deleted successfully"
     });
 });
 
-// ===================================
-// Health Check
-// ===================================
+app.patch("/api/students/:id", verifyToken, (req, res) => {
+    const id = Number(req.params.id);
+    const { name, course } = req.body || {};
 
-app.get("/", (req, res) => {
+
+    const student = students.find(s => s.id === id);    
+    
+
+// Health check
+app.get("/api/health", (req, res) => {
     res.json({
-        message: "Student Management API is running"
+        message: "Backend is running"
     });
 });
 
-// ===================================
-// Start Server
-// ===================================
-
+// Local server
 const PORT = process.env.PORT || 5000;
 
-if (!process.env.JWT_SECRET) {
-    console.error("JWT_SECRET environment variable is missing");
-    process.exit(1);
-}
-
-initializeUser()
-    .then(() => {
+if (require.main === module) {
+    ready.then(() => {
         app.listen(PORT, () => {
             console.log(`Server running on port ${PORT}`);
         });
-    })
-    .catch(error => {
-        console.error("Server initialization failed:", error);
-        process.exit(1);
-    });
+    }).catch(console.error);
+}
+
+// Export for Vercel
+module.exports = app;
