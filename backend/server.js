@@ -11,14 +11,20 @@ const app = express();
 // ===================================
 
 const allowedOrigins = [
-    "http://localhost:5173",
-    "https://jwt-student-app-eosin.vercel.app"
+  "http://localhost:5173",
+  "https://jwt-student-app-eosin.vercel.app"
 ];
 
 app.use(cors({
-    origin: allowedOrigins,
-    methods: ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
-    allowedHeaders: ["Content-Type", "Authorization"]
+  origin: function (origin, callback) {
+    if (!origin || allowedOrigins.includes(origin)) {
+      callback(null, true);
+    } else {
+      callback(new Error("Not allowed by CORS"));
+    }
+  },
+  methods: ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
+  allowedHeaders: ["Content-Type", "Authorization"]
 }));
 
 app.use(express.json());
