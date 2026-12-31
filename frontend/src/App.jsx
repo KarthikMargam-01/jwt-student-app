@@ -1,46 +1,53 @@
 import React, { useState } from "react";
 import axios from "axios";
-import swal from "sweetalert2";
+import Swal from "sweetalert2";
 import "./App.css";
- 
+
 const API = "https://jwt-student-app-0stj.onrender.com/api";
- 
-function App() 
+
+function App() {
+
     const [username, setUsername] = useState("");
     const [password, setPassword] = useState("");
+
     const [token, setToken] = useState(
         localStorage.getItem("token") || ""
     );
+
     const [students, setStudents] = useState([]);
     const [name, setName] = useState("");
     const [course, setCourse] = useState("");
     const [message, setMessage] = useState("");
- 
-    // Login and receive the JWT from Express
+
+    // LOGIN
     const handleLogin = async (e) => {
         e.preventDefault();
- 
+
         try {
             const response = await axios.post(
                 `${API}/login`,
                 { username, password }
             );
- 
+
             const receivedToken = response.data.token;
+
             localStorage.setItem("token", receivedToken);
             setToken(receivedToken);
+
             setMessage("Login successful!");
- 
+
             await fetchStudents(receivedToken);
+
         } catch (error) {
             setMessage(
                 error.response?.data?.message || "Login failed"
             );
         }
     };
- 
-    // Call a protected API with the Bearer token
+
+    // GET STUDENTS
     const fetchStudents = async (jwtToken = token) => {
+
         try {
             const response = await axios.get(
                 `${API}/students`,
@@ -50,8 +57,9 @@ function App()
                     }
                 }
             );
- 
+
             setStudents(response.data.students);
+
         } catch (error) {
             setMessage(
                 error.response?.data?.message ||
@@ -59,54 +67,83 @@ function App()
             );
         }
     };
- 
-    // Add a student
-// ADD student
-app.post("/api/students", verifyToken, (req, res) => {
 
-    const { name, course } = req.body || {};
+    // ADD STUDENT
+    const addStudent = async (e) => {
 
-    if (
-        typeof name !== "string" ||
-        typeof course !== "string" ||
-        !name.trim() ||
-        !course.trim()
-    ) {
-        return res.status(400).json({
-            message: "Name and course are required"
-        });
-    }
+        e.preventDefault();
 
-    // Check duplicate student name
-    const duplicate = students.some(
-        student =>
-            student.name.toLowerCase() === name.trim().toLowerCase()
-    );
+        // Check duplicate name in frontend
+        const duplicate = students.some(
+            student =>
+                student.name.trim().toLowerCase() ===
+                name.trim().toLowerCase()
+        );
 
-    if (duplicate) {
-        return res.status(409).json({
-            message: "Duplicate student name! This student already exists."
-        });
-    }
+        if (duplicate) {
 
-    const newStudent = {
-        id: Date.now(),
-        name: name.trim(),
-        course: course.trim()
+            Swal.fire({
+                title: "Duplicate Name!",
+                text: "This student name already exists. Please enter another name.",
+                icon: "error",
+                confirmButtonText: "OK"
+            });
+
+            return;
+        }
+
+        try {
+
+            await axios.post(
+                `${API}/students`,
+                {
+                    name: name.trim(),
+                    course: course.trim()
+                },
+                {
+                    headers: {
+                        Authorization: `Bearer ${token}`
+                    }
+                }
+            );
+
+            setName("");
+            setCourse("");
+
+            await fetchStudents();
+
+            Swal.fire({
+                title: "Success!",
+                text: "Student added successfully!",
+                icon: "success"
+            });
+
+        } catch (error) {
+
+            // Backend duplicate validation
+            if (error.response?.status === 409) {
+
+                Swal.fire({
+                    title: "Duplicate Name!",
+                    text: error.response.data.message,
+                    icon: "error"
+                });
+
+            } else {
+
+                setMessage(
+                    error.response?.data?.message ||
+                    "Unable to add student"
+                );
+            }
+        }
     };
 
-    students.push(newStudent);
-
-    res.status(201).json({
-        message: "Student added successfully",
-        student: newStudent
-    });
-
-});
- 
-    // Delete a student
+    // DELETE STUDENT
     const deleteStudent = async (id) => {
+
         try {
+
             await axios.delete(
                 `${API}/students/${id}`,
                 {
@@ -115,33 +152,45 @@ app.post("/api/students", verifyToken, (req, res) => {
                     }
                 }
             );
- 
+
             await fetchStudents();
+
             setMessage("Student deleted successfully!");
+
         } catch (error) {
+
             setMessage(
-                error.response?.data?.message || "Delete failed"
+                error.response?.data?.message ||
+                "Delete failed"
             );
         }
     };
- 
-    // Logout
+
+    // LOGOUT
     const logout = () => {
+
         localStorage.removeItem("token");
+
         setToken("");
         setStudents([]);
         setMessage("Logged out successfully");
     };
- 
+
     return (
+
         <div className="container">
+
             <h1>Secure Student Management</h1>
+
             <p className="message">{message}</p>
- 
+
             {!token ? (
+
+                // LOGIN FORM
                 <form onSubmit={handleLogin} className="login">
+
                     <h2>User Login</h2>
- 
+
                     <input
                         type="text"
                         placeholder="Username"
@@ -149,7 +198,7 @@ app.post("/api/students", verifyToken, (req, res) => {
                         onChange={e => setUsername(e.target.value)}
                         required
                     />
- 
+
                     <input
                         type="password"
                         placeholder="Password"
@@ -157,58 +206,85 @@ app.post("/api/students", verifyToken, (req, res) => {
                         onChange={e => setPassword(e.target.value)}
                         required
                     />
- 
+
                     <button type="submit">Login</button>
+
                 </form>
+
             ) : (
-<div>
+
+                // STUDENT DASHBOARD
+                <div>
+
                     <h2>Student Dashboard</h2>
+
                     <p>JWT Authentication Successful!</p>
- 
-                    <button onClick={logout}>Logout</button>
+
+                    <button onClick={logout}>
+                        Logout
+                    </button>
+
                     <button onClick={() => fetchStudents()}>
                         Get Students
                     </button>
- 
+
+                    {/* ADD STUDENT FORM */}
+
                     <form onSubmit={addStudent} className="add-form">
+
                         <h3>Add New Student</h3>
- 
+
                         <input
                             placeholder="Student Name"
                             value={name}
                             onChange={e => setName(e.target.value)}
                             required
                         />
- 
+
                         <input
                             placeholder="Course"
                             value={course}
                             onChange={e => setCourse(e.target.value)}
                             required
                         />
- 
-                        <button type="submit">Add Student</button>
+
+                        <button type="submit">
+                            Add Student
+                        </button>
+
                     </form>
- 
+
+                    {/* STUDENT TABLE */}
+
                     <h3>Student List</h3>
- 
+
                     <table>
+
                         <thead>
+
                             <tr>
                                 <th>ID</th>
                                 <th>Name</th>
                                 <th>Course</th>
                                 <th>Action</th>
                             </tr>
+
                         </thead>
- 
+
                         <tbody>
+
                             {students.map(student => (
+
                                 <tr key={student.id}>
+
                                     <td>{student.id}</td>
+
                                     <td>{student.name}</td>
+
                                     <td>{student.course}</td>
+
                                     <td>
+
                                         <button
                                             onClick={() =>
                                                 deleteStudent(student.id)
@@ -216,15 +292,23 @@ app.post("/api/students", verifyToken, (req, res) => {
                                         >
                                             Delete
                                         </button>
+
                                     </td>
+
                                 </tr>
+
                             ))}
+
                         </tbody>
+
                     </table>
+
                 </div>
+
             )}
+
         </div>
     );
 }
- 
+
 export default App;
