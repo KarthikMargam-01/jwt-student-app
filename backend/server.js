@@ -10,7 +10,7 @@ const app = express();
 app.use(cors({
     origin: [
         "http://localhost:5173",
-        "jwt-student-app-eosin.vercel.app"
+        "https://jwt-student-app-eosin.vercel.app"
     ],
     methods: ["GET", "POST", "PUT", "PATCH", "DELETE"],
     allowedHeaders: ["Content-Type", "Authorization"]
@@ -184,11 +184,32 @@ app.delete("/api/students/:id", verifyToken, (req, res) => {
 });
 
 app.patch("/api/students/:id", verifyToken, (req, res) => {
+
     const id = Number(req.params.id);
     const { name, course } = req.body || {};
 
+    const student = students.find(s => s.id === id);
 
-    const student = students.find(s => s.id === id);    
+    if (!student) {
+        return res.status(404).json({
+            message: "Student not found"
+        });
+    }
+
+    if (name !== undefined) {
+        student.name = name;
+    }
+
+    if (course !== undefined) {
+        student.course = course;
+    }
+
+    res.json({
+        message: "Student updated successfully",
+        student
+    });
+
+});  
     
 
 // Health check
