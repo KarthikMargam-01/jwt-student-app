@@ -5,7 +5,7 @@ import "./App.css";
  
 const API = "https://jwt-student-app-0stj.onrender.com/api";
  
-function App() {
+function App() 
     const [username, setUsername] = useState("");
     const [password, setPassword] = useState("");
     const [token, setToken] = useState(
@@ -61,40 +61,48 @@ function App() {
     };
  
     // Add a student
-    const addStudent = async (e) => {
-        e.preventDefault();
-        const duplicate = students.some(
-            (student) => 
-                student.name.toLowerCase() === name.toLowerCase()  && 
-                student.course.toLowerCase() === course.toLowerCase()
-            );
-            
-            if (duplicate) {
-            window.alert("Student already exists");
-            return;
-        }
-        try {
-            await axios.post(
-                `${API}/students`,
-                { name, course },
-                {
-                    headers: {
-                        Authorization: `Bearer ${token}`
-                    }
-                }
-            );
- 
-            setName("");
-            setCourse("");
-            setMessage("Student added successfully!");
-            await fetchStudents();
-        } catch (error) {
-            setMessage(
-                error.response?.data?.message ||
-                "Unable to add student"
-            );
-        }
+// ADD student
+app.post("/api/students", verifyToken, (req, res) => {
+
+    const { name, course } = req.body || {};
+
+    if (
+        typeof name !== "string" ||
+        typeof course !== "string" ||
+        !name.trim() ||
+        !course.trim()
+    ) {
+        return res.status(400).json({
+            message: "Name and course are required"
+        });
+    }
+
+    // Check duplicate student name
+    const duplicate = students.some(
+        student =>
+            student.name.toLowerCase() === name.trim().toLowerCase()
+    );
+
+    if (duplicate) {
+        return res.status(409).json({
+            message: "Duplicate student name! This student already exists."
+        });
+    }
+
+    const newStudent = {
+        id: Date.now(),
+        name: name.trim(),
+        course: course.trim()
     };
+
+    students.push(newStudent);
+
+    res.status(201).json({
+        message: "Student added successfully",
+        student: newStudent
+    });
+
+});
  
     // Delete a student
     const deleteStudent = async (id) => {
