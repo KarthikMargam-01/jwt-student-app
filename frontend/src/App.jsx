@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import axios from "axios";
+import swal from "sweetalert2";
 import "./App.css";
  
 const API = "https://jwt-student-app-0stj.onrender.com/api";
@@ -26,7 +27,6 @@ function App() {
             );
  
             const receivedToken = response.data.token;
- 
             localStorage.setItem("token", receivedToken);
             setToken(receivedToken);
             setMessage("Login successful!");
@@ -63,7 +63,16 @@ function App() {
     // Add a student
     const addStudent = async (e) => {
         e.preventDefault();
- 
+        const duplicate = students.some(
+            (student) => 
+                student.name.toLowerCase() === name.toLowerCase()  && 
+                student.course.toLowerCase() === course.toLowerCase()
+            );
+            
+            if (duplicate) {
+            swal.fire("Student already exists");
+            return;
+        }
         try {
             await axios.post(
                 `${API}/students`,
@@ -144,7 +153,7 @@ function App() {
                     <button type="submit">Login</button>
                 </form>
             ) : (
-                <div>
+<div>
                     <h2>Student Dashboard</h2>
                     <p>JWT Authentication Successful!</p>
  
