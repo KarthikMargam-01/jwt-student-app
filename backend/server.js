@@ -136,7 +136,9 @@ app.get("/api/students", verifyToken, (req, res) => {
 });
 
 // ADD student
+// ADD student
 app.post("/api/students", verifyToken, (req, res) => {
+
     const { name, course } = req.body || {};
 
     if (
@@ -147,6 +149,18 @@ app.post("/api/students", verifyToken, (req, res) => {
     ) {
         return res.status(400).json({
             message: "Name and course are required"
+        });
+    }
+
+    // Check duplicate student name
+    const duplicate = students.some(
+        student =>
+            student.name.toLowerCase() === name.trim().toLowerCase()
+    );
+
+    if (duplicate) {
+        return res.status(409).json({
+            message: "Duplicate student name! This student already exists."
         });
     }
 
@@ -162,8 +176,8 @@ app.post("/api/students", verifyToken, (req, res) => {
         message: "Student added successfully",
         student: newStudent
     });
-});
 
+});
 // DELETE student
 app.delete("/api/students/:id", verifyToken, (req, res) => {
     const id = Number(req.params.id);
