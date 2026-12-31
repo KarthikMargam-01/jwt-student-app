@@ -8,7 +8,7 @@ const app = express();
  
 app.use(cors({
     origin: [ "http://localhost:5173",
-         "https://jwt-student-app-0stj.onrender.com" 
+         "https://jwt-student-app-eosin.vercel.app" 
     ],
     method : ["GET", "POST","PUT","DELETE"],
     allowedHeaders : ["Content-Type", "Authorization"]
